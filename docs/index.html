@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riesgo de incendio · Cerro del Medio</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --tinta:#1f2a24; --suave:#5b6b62; --linea:#d9dfdb; --fondo:#f6f7f5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--tinta); background:var(--fondo); }
+  header { padding:14px 20px; background:#fff; border-bottom:1px solid var(--linea); display:flex; flex-wrap:wrap; gap:8px 24px; align-items:baseline; }
+  h1 { font-size:18px; margin:0; }
+  header .sub { color:var(--suave); font-size:13px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 340px; height:calc(100vh - 62px); }
+  #mapa { height:100%; background:#dfe5e0; }
+  aside { overflow:auto; padding:16px; background:#fff; border-left:1px solid var(--linea); }
+  .dias { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .dias button { font:inherit; font-size:13px; padding:6px 10px; border:1px solid var(--linea); background:#fff; border-radius:6px; cursor:pointer; }
+  .dias button.on { background:var(--tinta); color:#fff; border-color:var(--tinta); }
+  .cat { font-size:28px; font-weight:650; margin:0; }
+  .cat small { display:block; font-size:13px; font-weight:400; color:var(--suave); }
+  .barra { height:12px; border-radius:6px; margin:6px 0 2px; background:linear-gradient(90deg,#006837,#1a9850,#66bd63,#a6d96a,#d9ef8b,#ffffbf,#fee08b,#fdae61,#f46d43,#d73027,#a50026); }
+  .eje { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:16px 0; font-size:14px; }
+  dt { color:var(--suave); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  .nota { font-size:12px; color:var(--suave); line-height:1.5; border-top:1px solid var(--linea); padding-top:12px; margin-top:12px; }
+  .aviso { background:#fff4e0; border:1px solid #f0cf94; border-radius:6px; padding:8px 10px; font-size:13px; margin-bottom:12px; display:none; }
+  @media (max-width:800px){ main{ grid-template-columns:1fr; grid-template-rows:55vh auto; height:auto; } aside{ border-left:0; border-top:1px solid var(--linea); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Riesgo de incendio · Cerro del Medio</h1>
+  <span class="sub" id="actualizado">Cargando…</span>
+</header>
+<main>
+  <div id="mapa"></div>
+  <aside>
+    <div class="aviso" id="aviso">Fuera de la temporada de incendios (may–ago): el clima tiene menos relevancia en este periodo.</div>
+    <div class="dias" id="dias"></div>
+    <p class="cat" id="cat">–<small id="catsub"></small></p>
+    <p style="margin:18px 0 0;font-size:13px;color:var(--suave)">Riesgo en el cerro (escala fija 0–1)</p>
+    <div class="barra"></div>
+    <div class="eje"><span>0 · bajo</span><span>0,5</span><span>1 · alto</span></div>
+    <dl id="datos"></dl>
+    <div class="nota">
+      El mapa combina clima del día (índice meteorológico FWI frente a la historia nov–mar desde 2001), sequedad de la vegetación
+      (imagen Sentinel-2 del <span id="seq">–</span>), cercanía a zonas urbanas y senderos, pendiente, orientación, cercanía al estero y tipo de cobertura (suelo desnudo = menos combustible).
+      <br><br>Es una herramienta de apoyo en desarrollo: los pesos y la escala aún no están validados con incendios históricos.
+      Clima: <span id="fuente">Open-Meteo</span>.
+    </div>
+  </aside>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const fmt = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CL", { weekday:"short", day:"numeric", month:"short" });
+fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
+  const mapa = L.map("mapa").setView(est.centro, 15);
+  const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom:19, attribution:"Imagen: Esri, Maxar, Earthstar Geographics" }).addTo(mapa);
+  const calles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { maxZoom:19, attribution:"© OpenStreetMap" });
+  L.control.layers({ "Satélite": satelite, "Calles": calles }, null, { position:"topright" }).addTo(mapa);
+  mapa.fitBounds(est.limites, { padding:[20,20] });
+
+  let capa = null;
+  const q = encodeURIComponent(est.generado);
+  function mostrar(k) {
+    const d = est.dias[k];
+    if (capa) mapa.removeLayer(capa);
+    capa = L.imageOverlay(`mapa_${k}.png?v=${q}`, est.limites, { opacity:1 }).addTo(mapa);
+    document.querySelectorAll("#dias button").forEach((b, i) => b.classList.toggle("on", i === k));
+    document.getElementById("cat").innerHTML =
+      `Clima: ${d.categoria}<small>Índice ${d.indice_clima.toFixed(2).replace(".", ",")} (percentil del FWI)</small>`;
+    document.getElementById("datos").innerHTML = [
+      ["Riesgo medio del cerro", d.riesgo_medio.toFixed(2).replace(".", ",")],
+      ["Riesgo máximo", d.riesgo_max.toFixed(2).replace(".", ",")],
+      ["Temperatura", d.temperatura_c.toString().replace(".", ",") + " °C"],
+      ["Humedad relativa", d.humedad_rel_pct + " %"],
+      ["Viento", d.viento_kmh.toString().replace(".", ",") + " km/h"],
+      ["Lluvia 24 h", d.lluvia_24h_mm.toString().replace(".", ",") + " mm"],
+      ["FWI", d.fwi.toString().replace(".", ",")]
+    ].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
+  }
+  const cont = document.getElementById("dias");
+  est.dias.forEach((d, k) => {
+    const b = document.createElement("button");
+    b.textContent = k === 0 ? "Hoy" : fmt(d.fecha);
+    b.onclick = () => mostrar(k);
+    cont.appendChild(b);
+  });
+  document.getElementById("actualizado").textContent =
+    "Actualizado " + new Date(est.generado).toLocaleString("es-CL", { dateStyle:"medium", timeStyle:"short" });
+  document.getElementById("seq").textContent = est.sequedad_imagen.split("-").reverse().join("-");
+  document.getElementById("fuente").textContent = est.fuente_clima;
+  if (est.fuera_de_temporada) document.getElementById("aviso").style.display = "block";
+  mostrar(0);
+}).catch(() => { document.getElementById("actualizado").textContent = "No se pudo cargar el estado del mapa."; });
+</script>
+</body>
+</html>

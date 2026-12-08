@@ -1,0 +1,94 @@
+{
+ "generado": "2026-12-03T15:23-03:00",
+ "limites": [
+  [
+   -33.35177476044521,
+   -70.54371238080172
+  ],
+  [
+   -33.337669735429806,
+   -70.52323521140895
+  ]
+ ],
+ "centro": [
+  -33.34505,
+  -70.53659
+ ],
+ "sequedad_imagen": "2026-11-28",
+ "fuera_de_temporada": false,
+ "dias": [
+  {
+   "fecha": "2026-12-03",
+   "indice_clima": 0.42,
+   "categoria": "Bajo",
+   "riesgo_medio": 0.344,
+   "riesgo_max": 0.641,
+   "fwi": 16.9,
+   "temperatura_c": 25.9,
+   "humedad_rel_pct": 42,
+   "viento_kmh": 7.9,
+   "lluvia_24h_mm": 0.0
+  },
+  {
+   "fecha": "2026-12-04",
+   "indice_clima": 0.31,
+   "categoria": "Bajo",
+   "riesgo_medio": 0.32,
+   "riesgo_max": 0.606,
+   "fwi": 11.3,
+   "temperatura_c": 19.0,
+   "humedad_rel_pct": 69,
+   "viento_kmh": 6.5,
+   "lluvia_24h_mm": 0.0
+  },
+  {
+   "fecha": "2026-12-05",
+   "indice_clima": 0.32,
+   "categoria": "Bajo",
+   "riesgo_medio": 0.322,
+   "riesgo_max": 0.61,
+   "fwi": 12.2,
+   "temperatura_c": 18.9,
+   "humedad_rel_pct": 64,
+   "viento_kmh": 8.0,
+   "lluvia_24h_mm": 0.2
+  },
+  {
+   "fecha": "2026-12-06",
+   "indice_clima": 0.38,
+   "categoria": "Bajo",
+   "riesgo_medio": 0.335,
+   "riesgo_max": 0.629,
+   "fwi": 15.0,
+   "temperatura_c": 21.0,
+   "humedad_rel_pct": 50,
+   "viento_kmh": 10.0,
+   "lluvia_24h_mm": 0.5
+  },
+  {
+   "fecha": "2026-12-07",
+   "indice_clima": 0.4,
+   "categoria": "Bajo",
+   "riesgo_medio": 0.339,
+   "riesgo_max": 0.635,
+   "fwi": 16.0,
+   "temperatura_c": 22.4,
+   "humedad_rel_pct": 48,
+   "viento_kmh": 9.1,
+   "lluvia_24h_mm": 0.0
+  },
+  {
+   "fecha": "2026-12-08",
+   "indice_clima": 0.3,
+   "categoria": "Bajo",
+   "riesgo_medio": 0.317,
+   "riesgo_max": 0.603,
+   "fwi": 11.1,
+   "temperatura_c": 21.5,
+   "humedad_rel_pct": 51,
+   "viento_kmh": 7.3,
+   "lluvia_24h_mm": 0.9
+  }
+ ],
+ "fuente_clima": "Open-Meteo.com (CC BY 4.0)"
+}
