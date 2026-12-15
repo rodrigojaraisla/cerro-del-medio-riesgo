@@ -20,8 +20,30 @@
   .dias button.on { background:var(--tinta); color:#fff; border-color:var(--tinta); }
   .cat { font-size:28px; font-weight:650; margin:0; }
   .cat small { display:block; font-size:13px; font-weight:400; color:var(--suave); }
-  .barra { height:12px; border-radius:6px; margin:6px 0 2px; background:linear-gradient(90deg,#006837,#1a9850,#66bd63,#a6d96a,#d9ef8b,#ffffbf,#fee08b,#fdae61,#f46d43,#d73027,#a50026); }
-  .eje { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); }
+  .escala { position:relative; height:84px; margin:4px 0 0; }
+  .barra { position:absolute; left:0; right:0; top:34px; height:12px; border-radius:6px; background:linear-gradient(90deg,#006837,#1a9850,#66bd63,#a6d96a,#d9ef8b,#ffffbf,#fee08b,#fdae61,#f46d43,#d73027,#a50026); }
+  .marca { position:absolute; width:0; }
+  .marca i { position:absolute; left:-1px; width:2px; background:var(--tinta); }
+  .marca.max i { top:28px; height:24px; } .marca.medio i { top:28px; height:24px; }
+  .marca b { position:absolute; white-space:nowrap; font-size:12px; font-weight:600; line-height:1.2; text-align:center; }
+  .marca.max b { top:0; transform:translateX(-50%); } .marca.medio b { top:54px; transform:translateX(-50%); }
+  .marca b span { display:block; font-weight:400; color:var(--suave); font-size:11px; }
+  .eje { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); margin-top:2px; }
+  .btn-hist { width:100%; font:inherit; font-size:14px; padding:9px 12px; margin-top:6px; border:1px solid var(--tinta); background:#fff; color:var(--tinta); border-radius:6px; cursor:pointer; }
+  .btn-hist:hover { background:var(--tinta); color:#fff; }
+  #hist { position:fixed; inset:0; background:rgba(20,28,24,.55); display:none; align-items:center; justify-content:center; z-index:2000; padding:16px; }
+  #hist.on { display:flex; }
+  #hist .caja { background:#fff; border-radius:10px; width:min(980px,100%); max-height:100%; overflow:auto; padding:18px 20px; }
+  #hist h2 { margin:0 0 4px; font-size:17px; }
+  #hist .fila { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin:8px 0 10px; }
+  #hist .fila button, #hist .cerrar { font:inherit; font-size:13px; padding:5px 10px; border:1px solid var(--linea); background:#fff; border-radius:6px; cursor:pointer; }
+  #hist .fila button.on { background:var(--tinta); color:#fff; border-color:var(--tinta); }
+  #hist a { font-size:13px; color:var(--suave); }
+  #graf { width:100%; height:auto; display:block; }
+  #graf text { font-size:11px; fill:var(--suave); }
+  .leyenda { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--suave); margin-top:6px; }
+  .leyenda span::before { content:""; display:inline-block; width:14px; height:3px; margin-right:6px; vertical-align:middle; background:var(--c); }
+  #tip { font-size:13px; min-height:20px; margin-top:8px; font-variant-numeric:tabular-nums; }
   dl { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:16px 0; font-size:14px; }
   dt { color:var(--suave); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   .nota { font-size:12px; color:var(--suave); line-height:1.5; border-top:1px solid var(--linea); padding-top:12px; margin-top:12px; }
@@ -41,8 +63,13 @@
     <div class="dias" id="dias"></div>
     <p class="cat" id="cat">–<small id="catsub"></small></p>
     <p style="margin:18px 0 0;font-size:13px;color:var(--suave)">Riesgo en el cerro (escala fija 0–1)</p>
-    <div class="barra"></div>
+    <div class="escala">
+      <div class="barra"></div>
+      <div class="marca max" id="m-max"><b id="t-max"></b><i></i></div>
+      <div class="marca medio" id="m-medio"><i></i><b id="t-medio"></b></div>
+    </div>
     <div class="eje"><span>0 · bajo</span><span>0,5</span><span>1 · alto</span></div>
+    <button class="btn-hist" id="abrir-hist">Ver historial de riesgo</button>
     <dl id="datos"></dl>
     <div class="nota">
       El mapa combina clima del día (índice meteorológico FWI frente a la historia nov–mar desde 2001), sequedad de la vegetación
@@ -52,9 +79,75 @@
     </div>
   </aside>
 </main>
+<div id="hist">
+  <div class="caja">
+    <div class="fila"><h2>Historial de riesgo del cerro</h2><button class="cerrar" id="cerrar-hist">Cerrar</button></div>
+    <div class="fila">
+      <div id="rangos"></div>
+      <a href="historial.csv" download>Descargar datos (CSV)</a>
+    </div>
+    <svg id="graf" viewBox="0 0 900 320"></svg>
+    <div class="leyenda">
+      <span style="--c:#d73027">Riesgo máximo</span>
+      <span style="--c:#1a9850">Riesgo medio</span>
+      <span style="--c:#9aa7a0">Índice de clima (0–1)</span>
+    </div>
+    <div id="tip">Pasa el cursor por el gráfico para ver cada día.</div>
+    <p class="nota" style="margin-top:10px">Los días anteriores al inicio del registro se reconstruyeron con el clima de esa fecha y las capas actuales del cerro (sequedad del <span id="seq2">–</span>); desde entonces el valor queda guardado cada día.</p>
+  </div>
+</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+const c2 = (x) => Number(x).toFixed(2).replace(".", ",");
 const fmt = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CL", { weekday:"short", day:"numeric", month:"short" });
+
+function poner(idMarca, idTexto, v, nombre) {
+  const m = document.getElementById(idMarca), t = document.getElementById(idTexto);
+  m.style.left = (Math.min(Math.max(v, 0), 1) * 100) + "%";
+  t.innerHTML = c2(v) + "<span>" + nombre + "</span>";
+  // evita que la etiqueta se salga de la barra en los extremos
+  const w = m.parentElement.clientWidth, x = v * w, ancho = t.offsetWidth / 2;
+  t.style.marginLeft = (x < ancho ? ancho - x : x > w - ancho ? (w - ancho) - x : 0) + "px";
+}
+
+// ---------- historial ----------
+let HIST = null, RANGO = 30;
+function parseCsv(txt) {
+  const [cab, ...filas] = txt.trim().split(/\r?\n/);
+  const k = cab.split(",");
+  return filas.map(l => { const v = l.split(","), o = {}; k.forEach((n, i) => o[n] = v[i]); return o; });
+}
+function dibujar() {
+  const svg = document.getElementById("graf"), W = 900, H = 320, m = { l:40, r:12, t:10, b:28 };
+  let datos = HIST.slice();
+  if (RANGO) datos = datos.slice(-RANGO);
+  const n = datos.length, X = i => m.l + (n <= 1 ? (W - m.l - m.r) / 2 : i * (W - m.l - m.r) / (n - 1));
+  const Y = v => m.t + (1 - v) * (H - m.t - m.b);
+  let g = "";
+  for (let t = 0; t <= 1.0001; t += 0.25) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="#e3e8e5"/><text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end">${c2(t)}</text>`;
+  const paso = Math.max(1, Math.ceil(n / 8));
+  datos.forEach((d, i) => { if ((i % paso === 0 && n - 1 - i >= paso * 0.7) || i === n - 1) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${d.fecha.slice(8)}/${d.fecha.slice(5, 7)}</text>`; });
+  const linea = (campo, color, ancho, dash) => `<polyline fill="none" stroke="${color}" stroke-width="${ancho}" ${dash ? 'stroke-dasharray="4 3"' : ""} stroke-linejoin="round" points="${datos.map((d, i) => X(i) + "," + Y(+d[campo])).join(" ")}"/>`;
+  g += linea("indice_clima", "#9aa7a0", 1.5, true) + linea("riesgo_max", "#d73027", 2.2) + linea("riesgo_medio", "#1a9850", 2.2);
+  if (n === 1) g += `<circle cx="${X(0)}" cy="${Y(+datos[0].riesgo_max)}" r="4" fill="#d73027"/><circle cx="${X(0)}" cy="${Y(+datos[0].riesgo_medio)}" r="4" fill="#1a9850"/>`;
+  g += `<line id="cursor" y1="${m.t}" y2="${H - m.b}" stroke="#1f2a24" stroke-opacity=".35" style="display:none"/>`;
+  svg.innerHTML = g;
+  svg.onmousemove = svg.ontouchmove = (e) => {
+    const r = svg.getBoundingClientRect(), p = e.touches ? e.touches[0] : e;
+    const x = (p.clientX - r.left) / r.width * W;
+    const i = Math.min(n - 1, Math.max(0, Math.round(n <= 1 ? 0 : (x - m.l) / (W - m.l - m.r) * (n - 1))));
+    const d = datos[i], c = document.getElementById("cursor");
+    c.setAttribute("x1", X(i)); c.setAttribute("x2", X(i)); c.style.display = "";
+    document.getElementById("tip").innerHTML = `<b>${fmt(d.fecha)}</b> · medio ${c2(d.riesgo_medio)} · máximo ${c2(d.riesgo_max)} · clima ${d.categoria === "x" ? "" : d.categoria + " "}(${c2(d.indice_clima)}) · ${d.temperatura_c} °C · ${d.humedad_rel_pct} % HR${d.origen === "reconstruido" ? " · <i>reconstruido</i>" : ""}`;
+  };
+}
+function abrirHist() {
+  document.getElementById("hist").classList.add("on");
+  if (HIST) { dibujar(); return; }
+  fetch("historial.csv?t=" + Date.now()).then(r => r.text()).then(t => {
+    HIST = parseCsv(t); dibujar();
+  }).catch(() => { document.getElementById("tip").textContent = "No se pudo cargar el historial."; });
+}
 fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
   const mapa = L.map("mapa").setView(est.centro, 15);
   const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -71,6 +164,8 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
     if (capa) mapa.removeLayer(capa);
     capa = L.imageOverlay(`mapa_${k}.png?v=${q}`, est.limites, { opacity:1 }).addTo(mapa);
     document.querySelectorAll("#dias button").forEach((b, i) => b.classList.toggle("on", i === k));
+    poner("m-max", "t-max", d.riesgo_max, "máximo");
+    poner("m-medio", "t-medio", d.riesgo_medio, "medio");
     document.getElementById("cat").innerHTML =
       `Clima: ${d.categoria}<small>Índice ${d.indice_clima.toFixed(2).replace(".", ",")} (percentil del FWI)</small>`;
     document.getElementById("datos").innerHTML = [
@@ -96,6 +191,16 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
   document.getElementById("fuente").textContent = est.fuente_clima;
   if (est.fuera_de_temporada) document.getElementById("aviso").style.display = "block";
   mostrar(0);
+  document.getElementById("seq2").textContent = est.sequedad_imagen.split("-").reverse().join("-");
+  const rg = document.getElementById("rangos");
+  [[30, "30 días"], [0, "Toda la temporada"]].forEach(([v, txt]) => {
+    const b = document.createElement("button"); b.textContent = txt; if (v === RANGO) b.classList.add("on");
+    b.onclick = () => { RANGO = v; rg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); dibujar(); };
+    rg.appendChild(b); rg.appendChild(document.createTextNode(" "));
+  });
+  document.getElementById("abrir-hist").onclick = abrirHist;
+  document.getElementById("cerrar-hist").onclick = () => document.getElementById("hist").classList.remove("on");
+  document.getElementById("hist").onclick = (e) => { if (e.target.id === "hist") e.target.classList.remove("on"); };
 }).catch(() => { document.getElementById("actualizado").textContent = "No se pudo cargar el estado del mapa."; });
 </script>
 </body>
