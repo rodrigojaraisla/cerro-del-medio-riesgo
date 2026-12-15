@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Riesgo de incendio · Cerro del Medio</title>
+<title>Susceptibilidad a incendio · Cerro del Medio</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root { --tinta:#1f2a24; --suave:#5b6b62; --linea:#d9dfdb; --fondo:#f6f7f5; }
@@ -48,32 +48,50 @@
   dt { color:var(--suave); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
   .nota { font-size:12px; color:var(--suave); line-height:1.5; border-top:1px solid var(--linea); padding-top:12px; margin-top:12px; }
   .aviso { background:#fff4e0; border:1px solid #f0cf94; border-radius:6px; padding:8px 10px; font-size:13px; margin-bottom:12px; display:none; }
-  @media (max-width:800px){ main{ grid-template-columns:1fr; grid-template-rows:55vh auto; height:auto; } aside{ border-left:0; border-top:1px solid var(--linea); } }
+  .experimental { background:#fff4e0; border-bottom:1px solid #f0cf94; padding:9px 20px; font-size:13px; line-height:1.45; }
+  .experimental b { font-weight:650; }
+  .caducado { display:none; background:#a50026; color:#fff; padding:9px 20px; font-size:13px; font-weight:600; }
+  .lectura { font-size:13px; line-height:1.5; background:#f1f4f2; border-radius:6px; padding:9px 11px; margin:12px 0 0; }
+  .lectura.pron { background:#fff4e0; }
+  .datos-edad { font-size:12px; color:var(--suave); margin:8px 0 0; }
+  body { display:flex; flex-direction:column; height:100vh; }
+  main { flex:1; min-height:0; height:auto; }
+  aside, #mapa { min-height:0; }
+  @media (max-width:800px){ body{ display:block; height:auto; } main{ grid-template-columns:1fr; grid-template-rows:55vh auto; height:auto; } aside{ border-left:0; border-top:1px solid var(--linea); } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Riesgo de incendio · Cerro del Medio</h1>
+  <h1>Susceptibilidad a incendio · Cerro del Medio</h1>
   <span class="sub" id="actualizado">Cargando…</span>
 </header>
+<div class="experimental">
+  <b>Herramienta experimental, aún no validada.</b> Sus pesos y su escala no se han contrastado con incendios reales.
+  No reemplaza el criterio de CONAF, SENAPRED ni bomberos, y no debe usarse por sí sola para cerrar senderos,
+  vigilar o avisar a vecinos. Un color verde no significa que no haya peligro.
+</div>
+<div class="caducado" id="caducado"></div>
 <main>
   <div id="mapa"></div>
   <aside>
     <div class="aviso" id="aviso">Fuera de la temporada de incendios (may–ago): el clima tiene menos relevancia en este periodo.</div>
     <div class="dias" id="dias"></div>
     <p class="cat" id="cat">–<small id="catsub"></small></p>
-    <p style="margin:18px 0 0;font-size:13px;color:var(--suave)">Riesgo en el cerro (escala fija 0–1)</p>
+    <p class="lectura" id="lectura"></p>
+    <p style="margin:18px 0 0;font-size:13px;color:var(--suave)">Índice relativo de susceptibilidad (escala fija 0–1; compara sectores del cerro, no mide peligro absoluto)</p>
     <div class="escala">
       <div class="barra"></div>
       <div class="marca max" id="m-max"><b id="t-max"></b><i></i></div>
       <div class="marca medio" id="m-medio"><i></i><b id="t-medio"></b></div>
     </div>
-    <div class="eje"><span>0 · bajo</span><span>0,5</span><span>1 · alto</span></div>
-    <button class="btn-hist" id="abrir-hist">Ver historial de riesgo</button>
+    <div class="eje"><span>0 · menor</span><span>0,5</span><span>1 · mayor</span></div>
+    <button class="btn-hist" id="abrir-hist">Ver historial del índice</button>
     <dl id="datos"></dl>
     <div class="nota">
       El mapa combina clima del día (índice meteorológico FWI frente a la historia nov–mar desde 2001), sequedad de la vegetación
       (imagen Sentinel-2 del <span id="seq">–</span>), cercanía a zonas urbanas y senderos, pendiente, orientación, cercanía al estero y tipo de cobertura (suelo desnudo = menos combustible).
+      <br><br>Qué <b>no</b> incluye: ignición humana, quemas, viento local, feriados ni accesos. El clima es un solo valor para todo el cerro.
+      La sequedad de la vegetación no se actualiza a diario: viene de una sola imagen.
       <br><br>Es una herramienta de apoyo en desarrollo: los pesos y la escala aún no están validados con incendios históricos.
       Clima: <span id="fuente">Open-Meteo</span>.
     </div>
@@ -81,15 +99,15 @@
 </main>
 <div id="hist">
   <div class="caja">
-    <div class="fila"><h2>Historial de riesgo del cerro</h2><button class="cerrar" id="cerrar-hist">Cerrar</button></div>
+    <div class="fila"><h2>Historial del índice de susceptibilidad</h2><button class="cerrar" id="cerrar-hist">Cerrar</button></div>
     <div class="fila">
       <div id="rangos"></div>
       <a href="historial.csv" download>Descargar datos (CSV)</a>
     </div>
     <svg id="graf" viewBox="0 0 900 320"></svg>
     <div class="leyenda">
-      <span style="--c:#d73027">Riesgo máximo</span>
-      <span style="--c:#1a9850">Riesgo medio</span>
+      <span style="--c:#d73027">Índice máximo</span>
+      <span style="--c:#1a9850">Índice medio</span>
       <span style="--c:#9aa7a0">Índice de clima (0–1)</span>
     </div>
     <div id="tip">Pasa el cursor por el gráfico para ver cada día.</div>
@@ -167,10 +185,20 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
     poner("m-max", "t-max", d.riesgo_max, "máximo");
     poner("m-medio", "t-medio", d.riesgo_medio, "medio");
     document.getElementById("cat").innerHTML =
-      `Clima: ${d.categoria}<small>Índice ${d.indice_clima.toFixed(2).replace(".", ",")} (percentil del FWI)</small>`;
+      `Clima: ${d.categoria}<small>FWI ${d.fwi.toString().replace(".", ",")} · posición respecto a la historia nov–mar: ${d.indice_clima.toFixed(2).replace(".", ",")} (0 = de los días más húmedos, 1 = de los más secos)</small>`;
+    const alta = ["Alto", "Muy alto", "Extremo"].includes(d.categoria);
+    const lec = document.getElementById("lectura");
+    lec.className = "lectura" + (k > 0 ? " pron" : "");
+    lec.innerHTML = (k > 0
+      ? `<b>Pronóstico (${fmt(d.fecha)}):</b> solo cambia el clima; la vegetación se mantiene como en la imagen del ${est.sequedad_imagen.split("-").reverse().join("-")}. Es menos fiable que el valor de hoy. `
+      : `<b>Lectura de hoy:</b> `) +
+      (alta
+        ? `el clima está entre los días más secos y cálidos de la temporada. Conviene extremar la precaución y revisar los avisos oficiales.`
+        : `el clima está dentro de lo habitual para la temporada. Eso no significa ausencia de peligro: con viento, pasto seco o una ignición humana un incendio puede iniciarse igual.`) +
+      ` Los colores comparan sectores del cerro entre sí.`;
     document.getElementById("datos").innerHTML = [
-      ["Riesgo medio del cerro", d.riesgo_medio.toFixed(2).replace(".", ",")],
-      ["Riesgo máximo", d.riesgo_max.toFixed(2).replace(".", ",")],
+      ["Índice medio del cerro", d.riesgo_medio.toFixed(2).replace(".", ",")],
+      ["Índice máximo", d.riesgo_max.toFixed(2).replace(".", ",")],
       ["Temperatura", d.temperatura_c.toString().replace(".", ",") + " °C"],
       ["Humedad relativa", d.humedad_rel_pct + " %"],
       ["Viento", d.viento_kmh.toString().replace(".", ",") + " km/h"],
@@ -187,11 +215,22 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
   });
   document.getElementById("actualizado").textContent =
     "Actualizado " + new Date(est.generado).toLocaleString("es-CL", { dateStyle:"medium", timeStyle:"short" });
-  document.getElementById("seq").textContent = est.sequedad_imagen.split("-").reverse().join("-");
+  const horas = (Date.now() - new Date(est.generado).getTime()) / 36e5;
+  if (!(horas < 36)) {
+    const cad = document.getElementById("caducado");
+    cad.style.display = "block";
+    cad.textContent = "Atención: estos datos tienen más de " + Math.floor(horas) + " horas y pueden no corresponder a hoy. La actualización automática puede haber fallado; no los uses para decidir.";
+  }
+  const edad = Math.round((Date.now() - new Date(est.sequedad_imagen + "T12:00:00").getTime()) / 864e5);
+  document.getElementById("seq").textContent = est.sequedad_imagen.split("-").reverse().join("-") + " (hace " + edad + " días)";
   document.getElementById("fuente").textContent = est.fuente_clima;
   if (est.fuera_de_temporada) document.getElementById("aviso").style.display = "block";
   mostrar(0);
   document.getElementById("seq2").textContent = est.sequedad_imagen.split("-").reverse().join("-");
+  const dEdad = document.createElement("p");
+  dEdad.className = "datos-edad";
+  dEdad.textContent = "Vegetación: imagen satelital de hace " + edad + " días (no se actualiza a diario).";
+  document.getElementById("datos").after(dEdad);
   const rg = document.getElementById("rangos");
   [[30, "30 días"], [0, "Toda la temporada"]].forEach(([v, txt]) => {
     const b = document.createElement("button"); b.textContent = txt; if (v === RANGO) b.classList.add("on");
@@ -201,7 +240,12 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
   document.getElementById("abrir-hist").onclick = abrirHist;
   document.getElementById("cerrar-hist").onclick = () => document.getElementById("hist").classList.remove("on");
   document.getElementById("hist").onclick = (e) => { if (e.target.id === "hist") e.target.classList.remove("on"); };
-}).catch(() => { document.getElementById("actualizado").textContent = "No se pudo cargar el estado del mapa."; });
+}).catch(() => {
+  document.getElementById("actualizado").textContent = "No se pudo cargar el estado del mapa.";
+  const cad = document.getElementById("caducado");
+  cad.style.display = "block";
+  cad.textContent = "No se pudieron cargar los datos. No uses esta página para decidir hasta que vuelva a funcionar.";
+});
 </script>
 </body>
 </html>
