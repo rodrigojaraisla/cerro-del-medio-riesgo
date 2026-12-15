@@ -90,6 +90,8 @@
     <div class="nota">
       El mapa combina clima del día (índice meteorológico FWI frente a la historia nov–mar desde 2001), sequedad de la vegetación
       (imagen Sentinel-2 del <span id="seq">–</span>), cercanía a zonas urbanas y senderos, pendiente, orientación, cercanía al estero y tipo de cobertura (suelo desnudo = menos combustible).
+      <br><br>* Clase del FWI según la escala europea de la Agencia Europea de Medio Ambiente (muy bajo &lt;5,2; bajo &lt;11,2; moderado &lt;21,3; alto &lt;38; muy alto &lt;50; extremo ≥50).
+      Es solo una referencia: no es una escala oficial chilena y no está calibrada para este cerro. La categoría del clima (Bajo a Extremo) compara el día con la historia nov–mar del propio lugar.
       <br><br>Qué <b>no</b> incluye: ignición humana, quemas, viento local, feriados ni accesos. El clima es un solo valor para todo el cerro.
       La sequedad de la vegetación no se actualiza a diario: viene de una sola imagen.
       <br><br>Es una herramienta de apoyo en desarrollo: los pesos y la escala aún no están validados con incendios históricos.
@@ -118,6 +120,13 @@
 <script>
 const c2 = (x) => Number(x).toFixed(2).replace(".", ",");
 const fmt = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CL", { weekday:"short", day:"numeric", month:"short" });
+
+// Escala europea de referencia (EEA, datos ERA5). NO es una escala oficial chilena.
+function claseEEA(f) {
+  const cortes = [[5.2, "muy bajo"], [11.2, "bajo"], [21.3, "moderado"], [38, "alto"], [50, "muy alto"]];
+  for (const [lim, n] of cortes) if (f < lim) return n;
+  return "extremo";
+}
 
 function poner(idMarca, idTexto, v, nombre) {
   const m = document.getElementById(idMarca), t = document.getElementById(idTexto);
@@ -203,7 +212,7 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
       ["Humedad relativa", d.humedad_rel_pct + " %"],
       ["Viento", d.viento_kmh.toString().replace(".", ",") + " km/h"],
       ["Lluvia 24 h", d.lluvia_24h_mm.toString().replace(".", ",") + " mm"],
-      ["FWI", d.fwi.toString().replace(".", ",")]
+      ["FWI (clase europea de referencia*)", d.fwi.toString().replace(".", ",") + " · " + claseEEA(d.fwi)]
     ].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
   }
   const cont = document.getElementById("dias");
