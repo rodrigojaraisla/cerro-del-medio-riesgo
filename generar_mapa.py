@@ -9,7 +9,9 @@ Riesgo = parte_fija + PESO_CLIMA * indice_clima * factor_combustible
   - factor_combustible.tif: 1 - 0.7 * fraccion de suelo desnudo en ventana 3x3
 Ambos salen de QGIS (ver README) y se mantienen fijos hasta que se actualice la sequedad.
 
-Salidas en docs/ (lo que publica GitHub Pages): mapa_0.png ... mapa_N.png, estado.json
+Salidas en docs/ (lo que publica GitHub Pages): mapa_0.png ... mapa_N.png, estado.json, historial.csv
+historial.csv conserva un registro por dia (riesgo medio y maximo del cerro). Los dias previos a la primera
+ejecucion se reconstruyen con el clima de la temporada y las capas fijas actuales (origen = reconstruido).
 """
 import argparse
 import json
@@ -83,6 +85,33 @@ def colorear(r):
     return np.dstack([rgb.round().astype("uint8"), alfa.astype("uint8")])
 
 
+HISTORIAL_COLUMNAS = ["fecha", "indice_clima", "categoria", "riesgo_medio", "riesgo_max", "fwi",
+                      "temperatura_c", "humedad_rel_pct", "viento_kmh", "lluvia_24h_mm", "origen"]
+
+
+def actualizar_historial(parte_fija, factor, hoy, previos):
+    """Agrega hoy (siempre se sobrescribe) y los dias previos que falten. Devuelve el DataFrame guardado."""
+    import pandas as pd
+
+    ruta = SALIDA / "historial.csv"
+    hist = pd.read_csv(ruta) if ruta.exists() else pd.DataFrame(columns=HISTORIAL_COLUMNAS)
+
+    def fila(d, origen):
+        r = calcular_riesgo(parte_fija, factor, d["indice"])
+        return {"fecha": d["fecha"], "indice_clima": d["indice"], "categoria": d["categoria"],
+                "riesgo_medio": round(float(np.nanmean(r)), 3), "riesgo_max": round(float(np.nanmax(r)), 3),
+                "fwi": d["fwi"], "temperatura_c": d["temperatura_c"], "humedad_rel_pct": d["humedad_rel_pct"],
+                "viento_kmh": d["viento_kmh"], "lluvia_24h_mm": d["lluvia_24h_mm"], "origen": origen}
+
+    nuevas = [fila(d, "reconstruido") for d in previos if d["fecha"] not in set(hist["fecha"])]
+    hist = hist[hist["fecha"] != hoy["fecha"]]
+    nuevas.append(fila(hoy, "diario"))
+    hist = pd.concat([hist, pd.DataFrame(nuevas)], ignore_index=True)[HISTORIAL_COLUMNAS]
+    hist = hist.sort_values("fecha").reset_index(drop=True)
+    hist.to_csv(ruta, index=False)
+    return hist
+
+
 def malla_latlon(shape, geo):
     """Define la malla de salida en lat/lon y, para cada pixel, la fila/columna del raster UTM."""
     oeste, norte, rx, ry = geo
@@ -135,6 +164,7 @@ def main():
                         "fwi": d["fwi"], "temperatura_c": d["temperatura_c"],
                         "humedad_rel_pct": d["humedad_rel_pct"], "viento_kmh": d["viento_kmh"],
                         "lluvia_24h_mm": d["lluvia_24h_mm"]})
+    hist = actualizar_historial(parte_fija, factor, cl["hoy"], cl.get("temporada_previa", []))
     # borra mapas de ejecuciones anteriores que sobren
     for f in SALIDA.glob("mapa_*.png"):
         if int(f.stem.split("_")[1]) >= len(dias):
@@ -146,7 +176,7 @@ def main():
     (SALIDA / "estado.json").write_text(json.dumps(estado, indent=1, ensure_ascii=False))
     h = resumen[0]
     print(f"{h['fecha']}: clima {h['indice_clima']} ({h['categoria']}) -> riesgo medio {h['riesgo_medio']}, "
-          f"max {h['riesgo_max']}; {len(dias)} mapas en {SALIDA}")
+          f"max {h['riesgo_max']}; {len(dias)} mapas y {len(hist)} dias de historial en {SALIDA}")
 
 
 if __name__ == "__main__":

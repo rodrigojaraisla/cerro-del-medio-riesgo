@@ -301,6 +301,7 @@ def cmd_hoy():
               "fuera_de_temporada": hoy.month in (5, 6, 7, 8),
               "hoy": fila(f_hoy, res.loc[f_hoy]),
               "pronostico": [fila(f, r) for f, r in res[res.index > f_hoy].iterrows()],
+              "temporada_previa": [fila(f, r) for f, r in res[res.index < f_hoy].iterrows()],
               "fuente": "Open-Meteo.com (CC BY 4.0)"}
     DATOS.mkdir(exist_ok=True)
     (DATOS / "clima_hoy.json").write_text(json.dumps(salida, indent=1, ensure_ascii=False))
