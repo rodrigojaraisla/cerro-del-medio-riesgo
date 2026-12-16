@@ -53,6 +53,8 @@
   .caducado { display:none; background:#a50026; color:#fff; padding:9px 20px; font-size:13px; font-weight:600; }
   .lectura { font-size:13px; line-height:1.5; background:#f1f4f2; border-radius:6px; padding:9px 11px; margin:12px 0 0; }
   .lectura.pron { background:#fff4e0; }
+  .transp { display:block; font-size:13px; margin:12px 0 0; }
+  .transp input { width:100%; margin:4px 0 0; accent-color:var(--tinta); }
   .zonas { display:flex; align-items:center; gap:8px; font-size:13px; margin:10px 0 0; cursor:pointer; }
   .swz { display:inline-block; width:16px; height:12px; background:rgba(255,255,255,.55); border:2px solid #141414; box-shadow:0 0 0 1px #fff; }
   .zdet { font-size:12px; color:var(--suave); line-height:1.45; margin:4px 0 0; }
@@ -88,6 +90,9 @@
       <div class="marca medio" id="m-medio"><i></i><b id="t-medio"></b></div>
     </div>
     <div class="eje"><span>0 · menor</span><span>0,5</span><span>1 · mayor</span></div>
+    <label class="transp">Transparencia de la capa: <b id="transp-v">22 %</b>
+      <input type="range" id="transp" min="0" max="100" step="5" value="22" aria-label="Transparencia de la capa de susceptibilidad">
+    </label>
     <label class="zonas"><input type="checkbox" id="chk-zonas" checked><span class="swz"></span>Resaltar zonas de mayor susceptibilidad</label>
     <p class="zdet" id="zdet"></p>
     <button class="btn-hist" id="abrir-hist">Ver historial del índice</button>
@@ -192,12 +197,17 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
   let capa = null, capaZ = null, kActual = 0;
   const q = encodeURIComponent(est.generado);
   const chkZ = document.getElementById("chk-zonas");
+  const slT = document.getElementById("transp");
+  try { const g = localStorage.getItem("transp"); if (g !== null && +g >= 0 && +g <= 100) slT.value = g; } catch (e) {}
+  const opacidad = () => 1 - slT.value / 100;
+  const etiquetaT = () => { document.getElementById("transp-v").textContent = slT.value + " %"; };
+  etiquetaT();
   function mostrar(k) {
     const d = est.dias[k];
     kActual = k;
     if (capa) mapa.removeLayer(capa);
     if (capaZ) { mapa.removeLayer(capaZ); capaZ = null; }
-    capa = L.imageOverlay(`mapa_${k}.png?v=${q}`, est.limites, { opacity:1 }).addTo(mapa);
+    capa = L.imageOverlay(`mapa_${k}.png?v=${q}`, est.limites, { opacity: opacidad() }).addTo(mapa);
     const hayZ = d.area_zonas_ha !== undefined;
     chkZ.disabled = !hayZ;
     if (hayZ && chkZ.checked) capaZ = L.imageOverlay(`zonas_${k}.png?v=${q}`, est.limites, { opacity:1 }).addTo(mapa);
@@ -261,6 +271,11 @@ fetch("estado.json?t=" + Date.now()).then(r => r.json()).then(est => {
     rg.appendChild(b); rg.appendChild(document.createTextNode(" "));
   });
   chkZ.onchange = () => mostrar(kActual);
+  slT.oninput = () => {
+    etiquetaT();
+    if (capa) capa.setOpacity(opacidad());
+    try { localStorage.setItem("transp", slT.value); } catch (e) {}
+  };
   document.getElementById("abrir-hist").onclick = abrirHist;
   document.getElementById("cerrar-hist").onclick = () => document.getElementById("hist").classList.remove("on");
   document.getElementById("hist").onclick = (e) => { if (e.target.id === "hist") e.target.classList.remove("on"); };
