@@ -85,6 +85,73 @@ def colorear(r):
     return np.dstack([rgb.round().astype("uint8"), alfa.astype("uint8")])
 
 
+PERCENTIL_ZONAS = 90                # se destaca el 10 % mas susceptible del cerro (relativo, no absoluto)
+MIN_PIXELES_ZONA = 12               # descarta manchas de menos de ~0,12 ha para que el resaltado se lea
+
+
+def _desplazar(m, dy, dx):
+    """Corre una matriz booleana dy,dx pixeles rellenando con False."""
+    s = np.zeros_like(m)
+    h, w = m.shape
+    s[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = m[max(-dy, 0):h - max(dy, 0), max(-dx, 0):w - max(dx, 0)]
+    return s
+
+
+def _erosion(m, n=1):
+    for _ in range(n):
+        m = m & _desplazar(m, 1, 0) & _desplazar(m, -1, 0) & _desplazar(m, 0, 1) & _desplazar(m, 0, -1)
+    return m
+
+
+def _dilatacion(m, n=1):
+    for _ in range(n):
+        m = m | _desplazar(m, 1, 0) | _desplazar(m, -1, 0) | _desplazar(m, 0, 1) | _desplazar(m, 0, -1)
+    return m
+
+
+def quitar_manchas(m, minimo):
+    """Elimina componentes conexos (4 vecinos) con menos de `minimo` pixeles."""
+    visto = np.zeros_like(m)
+    salida = m.copy()
+    h, w = m.shape
+    for y, x in zip(*np.nonzero(m)):
+        if visto[y, x]:
+            continue
+        pila, comp = [(y, x)], []
+        visto[y, x] = True
+        while pila:
+            cy, cx = pila.pop()
+            comp.append((cy, cx))
+            for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+                if 0 <= ny < h and 0 <= nx < w and m[ny, nx] and not visto[ny, nx]:
+                    visto[ny, nx] = True
+                    pila.append((ny, nx))
+        if len(comp) < minimo:
+            for cy, cx in comp:
+                salida[cy, cx] = False
+    return salida
+
+
+def zonas_maximas(r):
+    """r: riesgo en la malla nativa (NaN fuera). Devuelve (mascara, umbral) del percentil superior."""
+    umbral = float(np.nanpercentile(r, PERCENTIL_ZONAS))
+    valido = ~np.isnan(r)
+    m = np.nan_to_num(r, nan=-1) >= umbral
+    m = _erosion(_dilatacion(m, 1), 1) & valido       # une manchas muy cercanas
+    return quitar_manchas(m, MIN_PIXELES_ZONA), umbral
+
+
+def dibujar_zonas(m_img):
+    """m_img: mascara en la malla de salida. RGBA: relleno suave + borde oscuro con halo blanco."""
+    borde = m_img & ~_erosion(m_img, 2)
+    halo = _dilatacion(m_img, 1) & ~m_img
+    out = np.zeros(m_img.shape + (4,), dtype="uint8")
+    out[m_img] = (255, 255, 255, 70)          # relleno suave
+    out[halo] = (255, 255, 255, 235)
+    out[borde] = (20, 20, 20, 255)
+    return out
+
+
 HISTORIAL_COLUMNAS = ["fecha", "indice_clima", "categoria", "riesgo_medio", "riesgo_max", "fwi",
                       "temperatura_c", "humedad_rel_pct", "viento_kmh", "lluvia_24h_mm", "origen"]
 
@@ -158,17 +225,23 @@ def main():
         r = calcular_riesgo(parte_fija, factor, d["indice"])
         rimg = np.where(dentro, r[fil, col], np.nan)
         Image.fromarray(colorear(rimg), "RGBA").save(SALIDA / f"mapa_{k}.png", optimize=True)
+        zona, umbral = zonas_maximas(r)
+        zimg = np.where(dentro, zona[fil, col], False)
+        Image.fromarray(dibujar_zonas(zimg), "RGBA").save(SALIDA / f"zonas_{k}.png")
+        px_ha = abs(geo[2] * geo[3]) / 1e4
         resumen.append({"fecha": d["fecha"], "indice_clima": d["indice"], "categoria": d["categoria"],
                         "riesgo_medio": round(float(np.nanmean(r)), 3),
                         "riesgo_max": round(float(np.nanmax(r)), 3),
+                        "umbral_zonas": round(umbral, 3), "area_zonas_ha": round(float(zona.sum()) * px_ha, 1),
                         "fwi": d["fwi"], "temperatura_c": d["temperatura_c"],
                         "humedad_rel_pct": d["humedad_rel_pct"], "viento_kmh": d["viento_kmh"],
                         "lluvia_24h_mm": d["lluvia_24h_mm"]})
     hist = actualizar_historial(parte_fija, factor, cl["hoy"], cl.get("temporada_previa", []))
     # borra mapas de ejecuciones anteriores que sobren
-    for f in SALIDA.glob("mapa_*.png"):
-        if int(f.stem.split("_")[1]) >= len(dias):
-            f.unlink()
+    for patron in ("mapa_*.png", "zonas_*.png"):
+        for f in SALIDA.glob(patron):
+            if int(f.stem.split("_")[1]) >= len(dias):
+                f.unlink()
 
     estado = {"generado": cl["generado"], "limites": limites, "centro": [cl["lat"], cl["lon"]],
               "sequedad_imagen": SEQUEDAD_IMAGEN, "fuera_de_temporada": cl["fuera_de_temporada"],
