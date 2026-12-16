@@ -31,7 +31,7 @@ SALIDA = RAIZ / "docs"
 PESO_CLIMA = 0.316
 EPSG_UTM = 32719
 SEQUEDAD_IMAGEN = "2026-11-28"      # fecha de la imagen Sentinel-2 usada para la sequedad (editar al actualizarla)
-OPACIDAD = 0.78
+OPACIDAD = 1.0                      # la transparencia se regula en la página (deslizador); el PNG queda opaco
 FACTOR_ZOOM = 2                     # el PNG se muestrea a ~5 m para que el borde no se vea tan escalonado
 
 # ColorBrewer RdYlGn invertida: 0 = verde (riesgo bajo) ... 1 = rojo (riesgo alto)
