@@ -120,3 +120,4 @@ fecha,indice_clima,categoria,riesgo_medio,riesgo_max,fwi,temperatura_c,humedad_r
 2026-12-28,0.5,Moderado,0.361,0.667,20.4,24.6,41,7.5,0.0,diario
 2026-12-29,0.47,Bajo,0.355,0.657,18.9,23.9,49,8.7,0.0,diario
 2026-12-30,0.51,Moderado,0.363,0.67,21.0,26.4,35,8.0,0.0,diario
+2026-12-31,0.79,Alto,0.425,0.758,31.5,30.2,18,7.1,0.0,diario
